@@ -28,4 +28,9 @@ export interface SlidevWorkspaceConfig {
   hero: HeroConfig;
   /** Sidebar content surfaced by the preview application. */
   sidebar: SidebarConfig;
+  /**
+   * Optional directory where decks imported from the web UI (.zip) are stored.
+   * When set, the UI shows the "Importer un deck" button.
+   */
+  uploadsDir?: string;
 }

@@ -1,5 +1,5 @@
 import { readFileSync, existsSync } from "fs";
-import { join, basename } from "path";
+import { join, basename, resolve } from "path";
 import { parse as parseYaml } from "yaml";
 import { loadConfig, resolveSlidesDirs } from "./config.js";
 import type { SlideFrontmatter, SlideInfo } from "../types/slide.js";
@@ -59,6 +59,8 @@ export function getSlideFrontmatterByPath(
       content: content.replace(frontmatterMatch[0], ""), // Remove frontmatter section
       baseUrl: config.baseUrl,
       hasOgImage,
+      uploaded:
+        !!config.uploadsDir && resolve(slideDir) === resolve(config.uploadsDir),
     };
   } catch (error) {
     console.error(

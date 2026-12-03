@@ -11,6 +11,7 @@ declare module "slidev:config" {
   interface ConfigData {
     hero: HeroConfig;
     sidebar: SidebarConfig;
+    uploadEnabled?: boolean;
   }
   const config: ConfigData;
   export default config;

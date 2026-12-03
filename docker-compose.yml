@@ -17,14 +17,19 @@ services:
       - BASE_URL=${BASE_URL:-/slides/}
       # Titre affiché dans l'interface
       - SLIDES_TITLE=${SLIDES_TITLE:-Mes Présentations}
+      # Dossier des decks importés depuis l'interface web (.zip) — volume séparé
+      # du clone GitHub, jamais touché par le git pull
+      - UPLOADS_DIR=/workspace/uploads
     dns:
       - 8.8.8.8
       - 1.1.1.1
     volumes:
       - slides-data:/workspace/slides
+      - uploads-data:/workspace/uploads
       - dist-data:/workspace/dist
     restart: unless-stopped
 
 volumes:
   slides-data:
+  uploads-data:
   dist-data:

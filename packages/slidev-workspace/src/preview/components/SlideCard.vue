@@ -50,6 +50,14 @@
               {{ date }}
             </span>
             <span
+              v-if="uploaded"
+              class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium bg-amber-500/15 text-amber-700 dark:text-amber-400 flex-shrink-0"
+              title="Deck importé depuis l'interface (.zip)"
+            >
+              <Upload class="h-3 w-3" />
+              Importé
+            </span>
+            <span
               v-for="tag in tags"
               :key="tag"
               class="inline-flex items-center rounded-full px-2 py-0.5 font-medium bg-primary/10 text-primary flex-shrink-0"
@@ -191,6 +199,16 @@
             >
               <Tag class="h-3 w-3" />
             </button>
+
+            <button
+              v-if="uploaded && !IS_DEVELOPMENT"
+              type="button"
+              class="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-border hover:bg-destructive/10 hover:text-destructive transition-colors"
+              title="Supprimer ce deck importé"
+              @click="emit('delete')"
+            >
+              <Trash2 class="h-3 w-3" />
+            </button>
           </div>
         </div>
       </div>
@@ -208,6 +226,8 @@ import {
   Tag,
   ChevronDown,
   Loader2,
+  Upload,
+  Trash2,
 } from "lucide-vue-next";
 import {
   PopoverRoot,
@@ -236,9 +256,10 @@ const props = defineProps<{
   pdfDarkUrl: string | null;
   pptxUrl: string | null;
   pptxDarkUrl: string | null;
+  uploaded?: boolean;
 }>();
 
-const emit = defineEmits<{ "edit-tags": [] }>();
+const emit = defineEmits<{ "edit-tags": []; delete: [] }>();
 
 const activeExport = ref<ExportFormat | null>(null);
 const exportError = ref<string | null>(null);
