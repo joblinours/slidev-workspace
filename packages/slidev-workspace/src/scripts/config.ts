@@ -53,7 +53,7 @@ export function loadConfig(workingDir?: string): SlidevWorkspaceConfig {
 
   const merged: SlidevWorkspaceConfig = {
     ...DEFAULT_CONFIG,
-    ...(fileConfig ?? {}),
+    ...fileConfig,
   };
 
   // BASE_URL env var is used as a fallback when no config file sets baseUrl

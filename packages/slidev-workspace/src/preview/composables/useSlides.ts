@@ -212,6 +212,7 @@ export function useSlides() {
         pdfDarkUrl,
         pptxUrl,
         pptxDarkUrl,
+        uploaded: !!slide.uploaded,
       };
     });
   });

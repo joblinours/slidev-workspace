@@ -32,6 +32,8 @@ export interface SlideInfo {
   baseUrl: string;
   /** Whether og-image.png exists in the slide directory */
   hasOgImage: boolean;
+  /** Whether the deck was imported from the web UI (lives in uploadsDir). */
+  uploaded?: boolean;
 }
 
 export interface SlideData {
@@ -53,4 +55,5 @@ export interface SlideData {
   pdfDarkUrl: string | null;
   pptxUrl: string | null;
   pptxDarkUrl: string | null;
+  uploaded: boolean;
 }

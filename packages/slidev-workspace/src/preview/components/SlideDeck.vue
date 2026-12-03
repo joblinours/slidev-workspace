@@ -11,15 +11,26 @@
               {{ hero.description }}
             </p>
           </div>
-          <button
-            @click="toggleDarkMode"
-            class="p-2 rounded-lg hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer flex-shrink-0 mt-1"
-            aria-label="Toggle dark mode"
-            type="button"
-          >
-            <Moon v-if="!isDark" class="size-5" />
-            <Sun v-else class="size-5" />
-          </button>
+          <div class="flex items-center gap-2 flex-shrink-0 mt-1">
+            <button
+              v-if="uploadEnabled && !IS_DEVELOPMENT"
+              type="button"
+              class="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-border bg-background hover:bg-accent transition-colors text-sm font-medium"
+              @click="uploadOpen = true"
+            >
+              <Upload class="size-4" />
+              Importer un deck
+            </button>
+            <button
+              @click="toggleDarkMode"
+              class="p-2 rounded-lg hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
+              aria-label="Toggle dark mode"
+              type="button"
+            >
+              <Moon v-if="!isDark" class="size-5" />
+              <Sun v-else class="size-5" />
+            </button>
+          </div>
         </div>
 
         <!-- Search bar + filter button -->
@@ -178,7 +189,9 @@
             :pdf-dark-url="slide.pdfDarkUrl"
             :pptx-url="slide.pptxUrl"
             :pptx-dark-url="slide.pptxDarkUrl"
+            :uploaded="slide.uploaded"
             @edit-tags="openTagEditor(slide)"
+            @delete="deleteUploadedDeck(slide)"
           />
         </div>
       </section>
@@ -192,12 +205,19 @@
       @close="editingSlide = null"
       @saved="onTagsSaved"
     />
+
+    <!-- Deck import modal -->
+    <UploadDeck
+      v-if="uploadOpen"
+      @close="uploadOpen = false"
+      @imported="onDeckImported"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
-import { Moon, Sun, Search, SlidersHorizontal } from "lucide-vue-next";
+import { Moon, Sun, Search, SlidersHorizontal, Upload } from "lucide-vue-next";
 import {
   PopoverRoot,
   PopoverTrigger,
@@ -212,12 +232,14 @@ import { IS_DEVELOPMENT } from "../constants/env";
 import { Input } from "../components/ui/input";
 import SlideCard from "./SlideCard.vue";
 import TagEditor from "./TagEditor.vue";
+import UploadDeck from "./UploadDeck.vue";
 import type { SlideData } from "../../types/slide";
 
 const searchTerm = ref("");
 const filterOpen = ref(false);
 const { slides, slidesCount, search, loadSlidesData } = useSlides();
-const { hero } = useConfig();
+const { hero, uploadEnabled } = useConfig();
+const uploadOpen = ref(false);
 const { isDark, toggleDarkMode } = useDarkMode();
 
 const uncategorizedLabel = "Uncategorized";
@@ -339,5 +361,33 @@ async function onTagsSaved() {
     // Prod: slidev:content is a static bundle — reload to pick up cron rebuild
     window.location.reload();
   }
+}
+
+function onDeckImported() {
+  // slidev:content is a static bundle rebuilt by the import job → reload.
+  setTimeout(() => window.location.reload(), 1500);
+}
+
+async function deleteUploadedDeck(slide: SlideData) {
+  if (
+    !window.confirm(
+      `Supprimer définitivement le deck importé « ${slide.title} » ?`,
+    )
+  ) {
+    return;
+  }
+  const res = await fetch(
+    `${import.meta.env.BASE_URL}api/slides/upload?name=${encodeURIComponent(slide.path)}`,
+    { method: "DELETE" },
+  );
+  if (!res.ok) {
+    const payload = (await res.json().catch(() => ({}))) as {
+      errors?: string[];
+    };
+    window.alert(payload.errors?.join("\n") || `Erreur HTTP ${res.status}`);
+    return;
+  }
+  // The workspace SPA is rebuilt in the background.
+  setTimeout(() => window.location.reload(), 4000);
 }
 </script>

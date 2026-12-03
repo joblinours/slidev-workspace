@@ -12,6 +12,7 @@ Interface web unifiée pour gérer et consulter toutes vos présentations [Slide
 - **Mode présentateur** — bouton dédié sur chaque carte pour ouvrir la vue présentateur Slidev
 - **Export PDF/PPTX** — génération automatique au démarrage, téléchargement depuis l'interface
 - **Synchronisation GitHub** — `git pull` toutes les 30 secondes, rebuild incrémental des slides modifiées
+- **Import de decks (.zip)** — import depuis l'interface web, validé selon le template Couche 8, stocké dans un volume séparé
 - **Reverse proxy ready** — `BASE_URL` configurable pour un déploiement derrière Nginx/Traefik
 
 ---
@@ -89,15 +90,45 @@ tags:
 
 ---
 
+## Importer un deck depuis l'interface (.zip)
+
+Le bouton **« Importer un deck »** (en haut à droite) permet d'ajouter une présentation sans passer par GitHub.
+Les decks importés sont stockés dans le volume Docker **`uploads-data`** (`/workspace/uploads`), séparé du clone
+GitHub (`slides-data`) : le `git pull` ne les touche jamais et ils survivent aux redémarrages.
+
+Le zip est validé avant d'être accepté (règles du template Couche 8, `slide/HOW_TO_USE.md`) :
+
+| Règle                                                                                                     | Bloquant         |
+| --------------------------------------------------------------------------------------------------------- | ---------------- |
+| `slides.md`, `package.json`, `pnpm-lock.yaml` à la racine du zip (ou dans un unique dossier racine)       | ✅               |
+| `@slidev/cli` épinglé sur `52.14.2`, `@slidev/theme-seriph` en version exacte (pas de `latest`, `^`, `~`) | ✅               |
+| script `build` = `slidev build slides.md`, aucun script d'installation (`postinstall`, `prepare`…)        | ✅               |
+| `name` du `package.json` unique parmi tous les decks                                                      | ✅               |
+| frontmatter de `slides.md` avec `theme` et `title`                                                        | ✅               |
+| aucun asset référencé hors du deck (`../`)                                                                | ✅               |
+| images référencées en `/fichier.ext` présentes dans `public/`                                             | ⚠️ avertissement |
+
+Limites : 100 Mo pour le zip, 200 Mo décompressé, 2000 fichiers. `node_modules/`, `dist/`, `.git/` et `__MACOSX/` sont ignorés.
+
+Après validation, le deck est construit en arrière-plan (installation des dépendances, build, exports PDF/PPTX) puis
+apparaît dans la liste avec le badge **« Importé »**. Un deck importé peut être supprimé depuis sa carte (icône corbeille) ;
+le nom du deck (= son URL `…/<nom>/`) ne doit pas déjà exister, ni dans le repo GitHub ni parmi les imports.
+
+> ⚠️ L'API d'import n'a **pas d'authentification** : un deck importé exécute `pnpm install` et `slidev build` dans le
+> conteneur. Protégez l'accès à l'interface (au minimum `/api/slides/upload`) au niveau de votre reverse proxy.
+
+---
+
 ## Variables d'environnement
 
-| Variable       | Requis | Défaut              | Description                          |
-| -------------- | ------ | ------------------- | ------------------------------------ |
-| `GITHUB_REPO`  | ✅     | —                   | Repo GitHub (`username/repo`)        |
-| `GITHUB_PAT`   | ✅     | —                   | Personal Access Token (scope `repo`) |
-| `GITHUB_PATH`  | ❌     | racine              | Sous-dossier dans le repo            |
-| `BASE_URL`     | ❌     | `/`                 | Chemin de base (ex: `/slides/`)      |
-| `SLIDES_TITLE` | ❌     | `Mes Présentations` | Titre affiché dans la sidebar        |
+| Variable       | Requis | Défaut               | Description                          |
+| -------------- | ------ | -------------------- | ------------------------------------ |
+| `GITHUB_REPO`  | ✅     | —                    | Repo GitHub (`username/repo`)        |
+| `GITHUB_PAT`   | ✅     | —                    | Personal Access Token (scope `repo`) |
+| `GITHUB_PATH`  | ❌     | racine               | Sous-dossier dans le repo            |
+| `BASE_URL`     | ❌     | `/`                  | Chemin de base (ex: `/slides/`)      |
+| `SLIDES_TITLE` | ❌     | `Mes Présentations`  | Titre affiché dans la sidebar        |
+| `UPLOADS_DIR`  | ❌     | `/workspace/uploads` | Dossier des decks importés (.zip)    |
 
 ---
 

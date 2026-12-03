@@ -41,12 +41,25 @@ fi
 
 echo "=== Scanning slides in: ${SLIDES_EFFECTIVE_DIR} ==="
 
+# Decks importés depuis l'interface web (.zip) — volume séparé du clone GitHub
+UPLOADS_DIR="${UPLOADS_DIR:-${WORKSPACE}/uploads}"
+mkdir -p "${UPLOADS_DIR}"
+# Nettoyage d'éventuels imports interrompus
+rm -rf "${UPLOADS_DIR}/.import-tmp"
+echo "=== Decks importés : ${UPLOADS_DIR} ==="
+
 # ── 2. Génération de slidev-workspace.yaml ──────────────────────────────────
 mkdir -p "${WORKSPACE}"
 
 cat > "${WORKSPACE}/slidev-workspace.yaml" <<YAML
 slidesDir:
   - "${SLIDES_EFFECTIVE_DIR}"
+  - "${UPLOADS_DIR}"
+uploadsDir: "${UPLOADS_DIR}"
+exclude:
+  - node_modules
+  - .git
+  - .import-tmp
 outputDir: "${WORKSPACE}/dist"
 baseUrl: "${BASE_URL:-/}"
 hero:
@@ -62,7 +75,7 @@ echo "=== Config générée ==="
 # Chaque slide utilise sa propre version de Slidev (depuis son pnpm-lock.yaml)
 # On N'utilise PAS de workspace pnpm pour éviter les conflits de version
 echo "=== Installation des dépendances ==="
-find "${SLIDES_EFFECTIVE_DIR}" -name "slides.md" -not -path "*/node_modules/*" | while read -r slides_md; do
+find "${SLIDES_EFFECTIVE_DIR}" "${UPLOADS_DIR}" -name "slides.md" -not -path "*/node_modules/*" -not -path "*/.import-tmp/*" | while read -r slides_md; do
   dir=$(dirname "${slides_md}")
   if [ -f "${dir}/package.json" ]; then
     echo "  pnpm install in ${dir}"
@@ -100,6 +113,7 @@ SLIDES_TITLE="${SLIDES_TITLE:-Mes Présentations}" \
 # ── 8. Démarrer le serveur API (tags) en arrière-plan ──────────────────────
 echo "=== Démarrage du serveur API (port 3099) ==="
 SLIDES_EFFECTIVE_DIR="${SLIDES_EFFECTIVE_DIR}" \
+UPLOADS_DIR="${UPLOADS_DIR}" \
 SLIDEV_WORKSPACE_CWD="${WORKSPACE}" \
   node /app/packages/slidev-workspace/dist/api-server.js &
 
