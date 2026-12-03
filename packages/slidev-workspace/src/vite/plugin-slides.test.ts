@@ -154,6 +154,7 @@ describe("vite slidesPlugin", () => {
     const server = {
       ws: { send: vi.fn() },
       httpServer: new EventEmitter(),
+      middlewares: { use: vi.fn() },
     };
 
     const { slidesPlugin } = await import("./plugin-slides");
@@ -161,6 +162,8 @@ describe("vite slidesPlugin", () => {
 
     const configureServerHook = getHookHandler(plugin.configureServer);
     await configureServerHook?.call({} as never, server as never);
+
+    expect(server.middlewares.use).toHaveBeenCalledWith(expect.any(Function));
 
     watcherCallback?.("change", "slides.md");
 
