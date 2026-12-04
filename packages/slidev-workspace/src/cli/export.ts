@@ -6,8 +6,15 @@ import { loadConfig, resolveSlidesDirs } from "../scripts/config";
 import { collectSlides } from "../scripts/collectSlides";
 import { exportPptxWithLayers } from "./exportPptxWithLayers";
 import { addWatermarkToPdf } from "./exportWatermark";
+import { exportStandaloneHtml } from "./exportStandaloneHtml";
 
-type ExportFormat = "pdf" | "pptx" | "pdf-dark" | "pptx-dark" | "pdf-watermark";
+type ExportFormat =
+  | "pdf"
+  | "pptx"
+  | "pdf-dark"
+  | "pptx-dark"
+  | "pdf-watermark"
+  | "html";
 
 /** Run `slidev export` for a given format and copy the output to the workspace dist. */
 function runSlidevExport(
@@ -102,6 +109,12 @@ export async function exportSingleSlide(
       console.log(`✅ PDF with watermark exported: ${slideName}`);
       break;
     }
+
+    case "html":
+      // On-demand only (not part of the batch export): always rebuilt so the
+      // shared file reflects the current state of the deck.
+      await exportStandaloneHtml(slideDir, outputSlideDir, slideName);
+      break;
   }
 }
 

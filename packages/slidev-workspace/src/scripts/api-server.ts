@@ -408,7 +408,13 @@ const server = http.createServer((req, res) => {
         try {
           const { slideName, format, watermarkText } = JSON.parse(body) as {
             slideName: string;
-            format: "pdf" | "pptx" | "pdf-dark" | "pptx-dark" | "pdf-watermark";
+            format:
+              | "pdf"
+              | "pptx"
+              | "pdf-dark"
+              | "pptx-dark"
+              | "pdf-watermark"
+              | "html";
             watermarkText?: string;
           };
 
@@ -461,6 +467,7 @@ const server = http.createServer((req, res) => {
             pptx: "export.pptx",
             "pptx-dark": "export-dark.pptx",
             "pdf-watermark": "export-watermark.pdf",
+            html: "export-standalone.html",
           };
           const fileUrl = `${baseUrl}${slideName}/${fileNames[format]}`;
 

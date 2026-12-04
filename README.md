@@ -12,6 +12,7 @@ Interface web unifiée pour gérer et consulter toutes vos présentations [Slide
 - **Mode présentateur** — bouton dédié sur chaque carte pour ouvrir la vue présentateur Slidev
 - **Export PDF/PPTX** — génération automatique au démarrage, téléchargement depuis l'interface
 - **Synchronisation GitHub** — `git pull` toutes les 30 secondes, rebuild incrémental des slides modifiées
+- **Export HTML interactif** — un seul fichier `.html` autonome et hors-ligne, avec navigation, clics et composants Vue
 - **Import de decks (.zip)** — import depuis l'interface web, validé selon le template Couche 8, stocké dans un volume séparé
 - **Reverse proxy ready** — `BASE_URL` configurable pour un déploiement derrière Nginx/Traefik
 
@@ -87,6 +88,21 @@ tags:
   - design
 ---
 ```
+
+---
+
+## Export « HTML interactif » (fichier autonome)
+
+Dans le menu **Export** d'une présentation, **« HTML interactif (hors-ligne) »** génère un **unique fichier `.html`**
+à partager (mail, clé USB, Teams…). Il s'ouvre par double-clic dans n'importe quel navigateur, **sans serveur ni
+connexion internet**, et garde tout ce que le PDF perd : navigation (flèches, espace, vue d'ensemble `o`),
+animations `v-click`, composants Vue interactifs, données `data/*.js|json`, layouts personnalisés.
+
+- Le fichier est **reconstruit à chaque clic** (≈ 20 s à 1 min selon le deck) : il reflète toujours la dernière version.
+- Tout est intégré : JS, CSS, images de `public/`, et les polices Google (sous-ensembles latin / latin-ext).
+- Taille typique : 2 à 10 Mo selon les images.
+- Limites : ce qui vient d'internet dans les slides (iframes, images distantes, appels d'API, `background: random`)
+  reste en ligne. Le mode présentateur et la synchronisation entre onglets ne sont pas garantis hors serveur.
 
 ---
 
