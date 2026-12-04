@@ -152,6 +152,29 @@
                     @download="downloadFile(pptxDarkUrl!)"
                   />
 
+                  <!-- Interactive standalone HTML -->
+                  <p
+                    class="px-2 py-1 mt-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground"
+                  >
+                    🖱️ Interactif
+                  </p>
+
+                  <ExportRow
+                    label="HTML interactif (hors-ligne)"
+                    :download-url="null"
+                    :is-loading="activeExport === 'html'"
+                    icon-color="text-emerald-600"
+                    always-generate
+                    @generate="triggerDownload('html')"
+                    @download="triggerDownload('html')"
+                  />
+                  <p
+                    v-if="activeExport === 'html'"
+                    class="px-2 pb-1 text-[10px] text-muted-foreground"
+                  >
+                    Build en cours, cela peut prendre une minute…
+                  </p>
+
                   <!-- Watermark section -->
                   <p
                     class="px-2 py-1 mt-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground"
@@ -240,7 +263,13 @@ import { IS_DEVELOPMENT } from "@/constants/env";
 import { triggerExport } from "@/composables/useSlides";
 import ExportRow from "./ExportRow.vue";
 
-type ExportFormat = "pdf" | "pptx" | "pdf-dark" | "pptx-dark" | "pdf-watermark";
+type ExportFormat =
+  | "pdf"
+  | "pptx"
+  | "pdf-dark"
+  | "pptx-dark"
+  | "pdf-watermark"
+  | "html";
 
 const props = defineProps<{
   title: string;
@@ -274,10 +303,15 @@ function openPresenter() {
   window.open(props.url, "_blank");
 }
 
-function downloadFile(url: string) {
+function downloadFile(url: string, fileName?: string) {
   const a = document.createElement("a");
   a.href = url;
-  a.target = "_blank";
+  if (fileName) {
+    // Save to disk instead of opening the page in a new tab.
+    a.download = fileName;
+  } else {
+    a.target = "_blank";
+  }
   a.click();
 }
 
@@ -293,7 +327,13 @@ async function triggerDownload(format: ExportFormat) {
       format,
       format === "pdf-watermark" ? watermarkText.value : undefined,
     );
-    downloadFile(fileUrl);
+    if (format === "html") {
+      const deckName = props.slidePath.split("/").pop() || "presentation";
+      // Cache-busting: the file is rebuilt on every click.
+      downloadFile(`${fileUrl}?v=${Date.now()}`, `${deckName}.html`);
+    } else {
+      downloadFile(fileUrl);
+    }
   } catch (err) {
     exportError.value = String(err).replace(/^Error:\s*/, "");
   } finally {

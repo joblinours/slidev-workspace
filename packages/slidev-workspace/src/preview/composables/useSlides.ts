@@ -18,7 +18,7 @@ export async function fetchExportStatus(
 ): Promise<ExportStatus> {
   try {
     const res = await fetch(
-      `/api/slides/export-status?slideName=${encodeURIComponent(slideName)}`,
+      `${import.meta.env.BASE_URL}api/slides/export-status?slideName=${encodeURIComponent(slideName)}`,
     );
     if (!res.ok) throw new Error("non-ok");
     return (await res.json()) as ExportStatus;
@@ -39,10 +39,10 @@ export async function fetchExportStatus(
  */
 export async function triggerExport(
   slideName: string,
-  format: "pdf" | "pptx" | "pdf-dark" | "pptx-dark" | "pdf-watermark",
+  format: "pdf" | "pptx" | "pdf-dark" | "pptx-dark" | "pdf-watermark" | "html",
   watermarkText?: string,
 ): Promise<string> {
-  const res = await fetch("/api/slides/export", {
+  const res = await fetch(`${import.meta.env.BASE_URL}api/slides/export`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ slideName, format, watermarkText }),

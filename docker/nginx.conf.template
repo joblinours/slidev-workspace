@@ -14,14 +14,22 @@ server {
         proxy_pass http://127.0.0.1:3099;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_read_timeout 120s;
-        proxy_send_timeout 120s;
+        # 300s : l'export « HTML interactif » rebuild le deck à chaque demande
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
         # Import de decks .zip (limite alignée sur MAX_ZIP_BYTES de l'API)
         client_max_body_size 100m;
     }
 
     # Exports statiques PDF/PPTX — servis directement sans fallback SPA
     location ~* \.(pdf|pptx)$ {
+        try_files $uri =404;
+    }
+
+    # Export « HTML interactif » : téléchargé (pas affiché), jamais mis en cache
+    location ~* /export-standalone\.html$ {
+        add_header Content-Disposition "attachment" always;
+        add_header Cache-Control "no-store" always;
         try_files $uri =404;
     }
 
