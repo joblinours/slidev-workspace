@@ -2,90 +2,44 @@
  * Cross-device sync for statically built decks.
  *
  * In a static build Slidev only syncs presenter ↔ display through
- * BroadcastChannel (same browser). This Vite plugin appends a small client to
- * `@slidev/client/main.ts` that registers an extra sync method (public
- * `addSyncMethod` API) talking to the workspace WebSocket relay
- * (src/scripts/syncRelay.ts). Slidev's own logic (setup/root.ts) then makes
- * the display follow the presenter, whatever the device.
+ * BroadcastChannel (same browser). This Vite plugin appends to
+ * `@slidev/client/main.ts` a call to the workspace sync client
+ * (src/sync-client, shipped as dist/sync-client.js), which:
+ *  - registers an extra Slidev sync method talking to the WebSocket relay
+ *    (src/scripts/syncRelay.ts) so the display follows the presenter on any
+ *    device;
+ *  - replays the presenter's interactions with the slides' components.
  */
+import { join } from "node:path";
 
-/** Client code appended to @slidev/client/main.ts (plain JS, valid TS). */
-export function syncClientCode(apiPath: string, room: string): string {
-  return `
-import { addSyncMethod as __swAddSyncMethod } from "./state/syncState";
-(() => {
-  if (typeof WebSocket === "undefined" || location.protocol === "file:") return;
-  const url = (location.protocol === "https:" ? "wss://" : "ws://") + location.host
-    + ${JSON.stringify(apiPath)} + "?room=" + encodeURIComponent(${JSON.stringify(room)});
-  const handlers = new Map();
-  const pending = new Map();
-  // States received before the app is ready (late joiner): Slidev's first
-  // navigation would override them, so they are applied once loaded.
-  const received = new Map();
-  let ready = false;
-  const flushReceived = () => {
-    for (const [channel, state] of received) {
-      const onUpdate = handlers.get(channel);
-      if (onUpdate) {
-        onUpdate(state);
-        received.delete(channel);
-      }
-    }
-  };
-  const markReady = () => setTimeout(() => { ready = true; flushReceived(); }, 500);
-  if (document.readyState === "complete") markReady();
-  else window.addEventListener("load", markReady, { once: true });
-  let ws;
-  let delay = 1000;
-  const send = (channel, state) => ws.send(JSON.stringify({ channel, state }));
-  const connect = () => {
-    try { ws = new WebSocket(url); } catch { return; }
-    ws.onopen = () => {
-      delay = 1000;
-      for (const [channel, state] of pending) send(channel, state);
-      pending.clear();
-    };
-    ws.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(event.data);
-        if (!msg.state || typeof msg.state !== "object") return;
-        const onUpdate = handlers.get(msg.channel);
-        if (ready && onUpdate) onUpdate(msg.state);
-        else received.set(msg.channel, msg.state);
-      } catch {}
-    };
-    ws.onclose = () => {
-      setTimeout(connect, delay);
-      delay = Math.min(delay * 2, 10000);
-    };
-  };
-  connect();
-  __swAddSyncMethod({
-    enabled: true,
-    init(channelKey, onUpdate, _state, persist) {
-      if (persist) return undefined;
-      handlers.set(channelKey, onUpdate);
-      if (ready) setTimeout(flushReceived, 0);
-      return (state, updating) => {
-        if (updating) return; // change received from another device
-        const snapshot = JSON.parse(JSON.stringify(state));
-        if (ws && ws.readyState === 1) send(channelKey, snapshot);
-        else pending.set(channelKey, snapshot);
-      };
-    },
-  });
-})();
-`;
-}
+import { packageRoot } from "./constants";
+
+/** Absolute path of the browser bundle built from src/sync-client. */
+export const SYNC_CLIENT_PATH = join(packageRoot, "dist", "sync-client.js");
 
 /** Vite plugin (source code, self-contained) injecting the sync client. */
-export function syncPluginSource(apiPath: string, room: string): string {
-  return `{
-  name: "slidev-workspace-sync",
-  enforce: "pre",
-  transform(code, id) {
-    if (!/[\\\\/]@slidev[\\\\/]client[\\\\/]main\\.ts$/.test(id.split("?")[0])) return null;
-    return { code: code + ${JSON.stringify(syncClientCode(apiPath, room))}, map: null };
-  },
-}`;
+export function syncPluginSource(
+  apiPath: string,
+  room: string,
+  clientPath = SYNC_CLIENT_PATH,
+): string {
+  return `(() => {
+  const CLIENT = ${JSON.stringify(clientPath)};
+  const OPTIONS = ${JSON.stringify({ apiPath, room })};
+  return {
+    name: "slidev-workspace-sync",
+    enforce: "pre",
+    transform(code, id) {
+      const file = id.split("?")[0].split("\\\\").join("/");
+      if (!file.endsWith("/@slidev/client/main.ts")) return null;
+      const syncState = file.slice(0, -"main.ts".length) + "state/syncState.ts";
+      const injected = [
+        "import { addSyncMethod as __swAddSyncMethod } from " + JSON.stringify(syncState) + ";",
+        "import { startWorkspaceSync as __swStart } from " + JSON.stringify(CLIENT) + ";",
+        "__swStart(Object.assign(" + JSON.stringify(OPTIONS) + ", { addSyncMethod: __swAddSyncMethod }));",
+      ];
+      return { code: code + "\\n" + injected.join("\\n") + "\\n", map: null };
+    },
+  };
+})()`;
 }
