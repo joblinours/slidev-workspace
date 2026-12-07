@@ -5,6 +5,13 @@ import { execSync } from "node:child_process";
 
 import { loadConfig, resolveSlidesDirs } from "../scripts/config";
 import { collectSlides } from "../scripts/collectSlides";
+import { syncPluginSource } from "./syncPlugin";
+import { runCommand, withTempDeck } from "./tempDeck";
+
+/** Cross-device presenter sync can be disabled with SLIDES_SYNC=false. */
+function isSyncEnabled(): boolean {
+  return !/^(false|0|no|off)$/i.test(process.env.SLIDES_SYNC ?? "");
+}
 
 export async function buildSlides(names?: string[]) {
   const workspaceCwd = process.env.SLIDEV_WORKSPACE_CWD || process.cwd();
@@ -46,14 +53,47 @@ export async function buildSlides(names?: string[]) {
       const baseUrl = config.baseUrl.endsWith("/")
         ? config.baseUrl
         : config.baseUrl + "/";
-      // Run build directly in the slide directory so Vite's root is set correctly.
-      // This fixes fs.allow issues with absolute-path assets (e.g. /image.svg in public/).
-      const buildCmd = `pnpm run build --base ${baseUrl}${slideName}/`;
-      console.log(buildCmd);
-      execSync(buildCmd, {
-        cwd: slideDir,
-        stdio: "inherit",
-      });
+      const slideBase = `${baseUrl}${slideName}/`;
+      let built = false;
+      if (isSyncEnabled()) {
+        // Build a temporary copy with the cross-device sync client injected
+        // (the deck folder, often a git clone, is never modified).
+        try {
+          await withTempDeck(
+            slideDir,
+            { plugins: [syncPluginSource(`${baseUrl}api/sync`, slideName)] },
+            (workDir) =>
+              runCommand(
+                "pnpm",
+                [
+                  "run",
+                  "build",
+                  "--base",
+                  slideBase,
+                  "--out",
+                  join(slideDir, "dist"),
+                ],
+                workDir,
+              ),
+          );
+          built = true;
+        } catch (error) {
+          console.warn(
+            `⚠️ Sync-enabled build failed for ${slideName}, retrying without sync:`,
+            (error as Error).message,
+          );
+        }
+      }
+      if (!built) {
+        // Run build directly in the slide directory so Vite's root is set correctly.
+        // This fixes fs.allow issues with absolute-path assets (e.g. /image.svg in public/).
+        const buildCmd = `pnpm run build --base ${slideBase}`;
+        console.log(buildCmd);
+        execSync(buildCmd, {
+          cwd: slideDir,
+          stdio: "inherit",
+        });
+      }
       console.log(`✅ Built slide: ${slideName}`);
     } catch (error) {
       console.error(

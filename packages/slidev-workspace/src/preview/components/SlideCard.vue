@@ -68,15 +68,74 @@
 
           <!-- Action buttons -->
           <div class="flex items-center gap-1 flex-shrink-0" @click.stop>
-            <button
-              type="button"
-              class="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-border hover:bg-accent transition-colors"
-              title="Mode présentateur"
-              @click="openPresenter"
-            >
-              <Monitor class="h-3 w-3" />
-              Présenter
-            </button>
+            <PopoverRoot @update:open="(open) => open && renderQr()">
+              <PopoverTrigger as-child>
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-border hover:bg-accent transition-colors"
+                  title="Mode présentateur"
+                >
+                  <Monitor class="h-3 w-3" />
+                  Présenter
+                  <ChevronDown class="h-2 w-2 opacity-60" />
+                </button>
+              </PopoverTrigger>
+              <PopoverPortal>
+                <PopoverContent
+                  class="z-50 w-64 rounded-lg border border-border bg-background shadow-lg p-1.5 space-y-0.5"
+                  :side-offset="4"
+                  align="end"
+                  @open-auto-focus.prevent
+                >
+                  <button
+                    type="button"
+                    class="w-full flex items-center gap-2 text-xs px-2 py-1.5 rounded-md hover:bg-accent transition-colors text-left"
+                    @click="openPresenter"
+                  >
+                    <Monitor class="h-3 w-3 flex-shrink-0" />
+                    Sur cet appareil (2 onglets)
+                  </button>
+                  <button
+                    type="button"
+                    class="w-full flex items-center gap-2 text-xs px-2 py-1.5 rounded-md hover:bg-accent transition-colors text-left"
+                    @click="openDisplayOnly"
+                  >
+                    <Tablet class="h-3 w-3 flex-shrink-0" />
+                    Affichage ici, présentateur sur un autre appareil
+                  </button>
+                  <div
+                    v-if="!IS_DEVELOPMENT"
+                    class="px-2 pt-2 pb-1 border-t border-border mt-1"
+                  >
+                    <p class="text-[10px] text-muted-foreground mb-1.5">
+                      Scannez avec la tablette pour ouvrir le présentateur :
+                    </p>
+                    <img
+                      v-if="qrDataUrl"
+                      :src="qrDataUrl"
+                      alt="QR code du mode présentateur"
+                      class="w-32 h-32 mx-auto rounded bg-white p-1"
+                    />
+                    <div class="flex items-center gap-1 mt-1.5">
+                      <code
+                        class="flex-1 text-[10px] truncate bg-muted rounded px-1.5 py-0.5"
+                        :title="absolutePresenterUrl"
+                        >{{ absolutePresenterUrl }}</code
+                      >
+                      <button
+                        type="button"
+                        class="p-1 rounded hover:bg-accent transition-colors text-muted-foreground"
+                        title="Copier le lien"
+                        @click="copyPresenterUrl"
+                      >
+                        <Check v-if="copied" class="h-3 w-3 text-green-600" />
+                        <Copy v-else class="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                </PopoverContent>
+              </PopoverPortal>
+            </PopoverRoot>
 
             <!-- Export dropdown (production only) -->
             <PopoverRoot v-if="!IS_DEVELOPMENT">
@@ -240,7 +299,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import QRCode from "qrcode";
 import {
   Calendar,
   User,
@@ -251,6 +311,9 @@ import {
   Loader2,
   Upload,
   Trash2,
+  Tablet,
+  Copy,
+  Check,
 } from "lucide-vue-next";
 import {
   PopoverRoot,
@@ -301,6 +364,38 @@ function openSlide() {
 function openPresenter() {
   window.open(props.presenterUrl, "_blank");
   window.open(props.url, "_blank");
+}
+
+const absolutePresenterUrl = computed(
+  () => new URL(props.presenterUrl, window.location.href).href,
+);
+const qrDataUrl = ref("");
+const copied = ref(false);
+
+function openDisplayOnly() {
+  window.open(props.url, "_blank");
+}
+
+async function renderQr() {
+  if (qrDataUrl.value || IS_DEVELOPMENT) return;
+  try {
+    qrDataUrl.value = await QRCode.toDataURL(absolutePresenterUrl.value, {
+      margin: 1,
+      width: 256,
+    });
+  } catch {
+    qrDataUrl.value = "";
+  }
+}
+
+async function copyPresenterUrl() {
+  try {
+    await navigator.clipboard.writeText(absolutePresenterUrl.value);
+    copied.value = true;
+    setTimeout(() => (copied.value = false), 1500);
+  } catch {
+    // clipboard unavailable (http) — the URL stays visible and selectable
+  }
 }
 
 function downloadFile(url: string, fileName?: string) {

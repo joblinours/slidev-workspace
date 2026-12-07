@@ -10,6 +10,7 @@
  *   POST /api/slides/upload?name=x   – import a deck from a .zip (raw body)
  *   GET  /api/slides/upload-status   – build status of an imported deck
  *   DELETE /api/slides/upload?name=x – remove an imported deck
+ *   WS   /api/sync?room=<deck>       – presenter ↔ display sync relay
  */
 import http from "http";
 import {
@@ -29,6 +30,7 @@ import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
 import { exportSingleSlide } from "../cli/export.js";
 import { loadConfig, resolveSlidesDirs } from "./config.js";
+import { attachSyncRelay } from "./syncRelay.js";
 import { collectSlides } from "./collectSlides.js";
 import {
   extractAndValidateDeckZip,
@@ -541,6 +543,9 @@ const server = http.createServer((req, res) => {
   res.writeHead(404);
   res.end("Not found");
 });
+
+// Cross-device presenter ↔ display sync (WebSocket upgrade on /api/sync).
+attachSyncRelay(server);
 
 server.listen(PORT, "127.0.0.1", () => {
   console.log(`✅ API server listening on http://127.0.0.1:${PORT}`);

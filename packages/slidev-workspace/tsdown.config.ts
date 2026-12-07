@@ -42,6 +42,7 @@ export default defineConfig([
       "child_process",
       "crypto",
       "yaml",
+      "ws",
       "playwright-chromium",
     ],
   },
