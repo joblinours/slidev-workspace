@@ -6,34 +6,14 @@
  * The build runs in a temporary copy of the deck so the original folder is
  * never modified (no race with the git-pull cron or regular builds).
  */
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
-import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
 import { buildStandaloneHtml } from "./standaloneInline";
+import { runCommand, withTempDeck } from "./tempDeck";
 
 export const STANDALONE_FILE = "export-standalone.html";
-
-const COPY_EXCLUDE = new Set(["node_modules", "dist", ".git", ".slidev"]);
-const VITE_CONFIG_NAMES = [
-  "vite.config.ts",
-  "vite.config.mts",
-  "vite.config.js",
-  "vite.config.mjs",
-];
 
 /**
  * Vite plugin injected in the temporary copy. Self-contained (no imports) so it
@@ -73,46 +53,6 @@ export function withHashRouter(slidesMd: string): string {
   );
 }
 
-function writeViteConfig(dir: string): void {
-  const existing = VITE_CONFIG_NAMES.find((name) =>
-    existsSync(join(dir, name)),
-  );
-  if (!existing) {
-    writeFileSync(
-      join(dir, "vite.config.mjs"),
-      `export default { plugins: [${STANDALONE_PLUGIN}] };\n`,
-    );
-    return;
-  }
-  // Keep the deck's own config and append our plugin to it.
-  const userName = existing.replace("vite.config", "vite.config.user");
-  renameSync(join(dir, existing), join(dir, userName));
-  writeFileSync(
-    join(dir, "vite.config.mjs"),
-    `import userConfig from "./${userName}";
-const standalone = ${STANDALONE_PLUGIN};
-export default async (env) => {
-  const base = typeof userConfig === "function" ? await userConfig(env) : (userConfig ?? {});
-  return { ...base, plugins: [...(base.plugins ?? []), standalone] };
-};
-`,
-  );
-}
-
-function run(cmd: string, args: string[], cwd: string): Promise<void> {
-  return new Promise((resolvePromise, reject) => {
-    const child = spawn(cmd, args, { cwd, stdio: "inherit" });
-    child.on("error", reject);
-    child.on("close", (code) =>
-      code === 0
-        ? resolvePromise()
-        : reject(
-            new Error(`${basename(cmd)} ${args.join(" ")} exited with ${code}`),
-          ),
-    );
-  });
-}
-
 /**
  * Build `<outputSlideDir>/export-standalone.html` for the deck in `slideDir`.
  * Returns the path of the generated file.
@@ -129,44 +69,30 @@ export async function exportStandaloneHtml(
     );
   }
 
-  const workDir = mkdtempSync(join(tmpdir(), "slidev-standalone-"));
-  try {
-    // 1. Temporary copy of the deck (sources only) + shared node_modules.
-    cpSync(slideDir, workDir, {
-      recursive: true,
-      filter: (src) => src === slideDir || !COPY_EXCLUDE.has(basename(src)),
-    });
-    symlinkSync(
-      realpathSync(join(slideDir, "node_modules")),
-      join(workDir, "node_modules"),
-      "dir",
-    );
+  return withTempDeck(
+    slideDir,
+    { plugins: [STANDALONE_PLUGIN], transformSlides: withHashRouter },
+    async (workDir) => {
+      // Relative base so nothing points to /slides/<deck>/. No sync plugin:
+      // there is no server behind a file:// page.
+      console.log(`🧩 Building standalone HTML: ${slideName}`);
+      await runCommand(
+        join(workDir, "node_modules", ".bin", "slidev"),
+        ["build", "slides.md", "--base", "./", "--out", "dist"],
+        workDir,
+      );
 
-    // 2. Hash router + single-chunk build config.
-    const slidesPath = join(workDir, "slides.md");
-    writeFileSync(slidesPath, withHashRouter(readFileSync(slidesPath, "utf8")));
-    writeViteConfig(workDir);
-
-    // 3. Build with a relative base so nothing points to /slides/<deck>/.
-    console.log(`🧩 Building standalone HTML: ${slideName}`);
-    await run(
-      join(workDir, "node_modules", ".bin", "slidev"),
-      ["build", "slides.md", "--base", "./", "--out", "dist"],
-      workDir,
-    );
-
-    // 4. Inline everything into one file.
-    const html = await buildStandaloneHtml(join(workDir, "dist"), {
-      log: (msg) => console.warn(msg),
-    });
-    mkdirSync(outputSlideDir, { recursive: true });
-    const dest = join(outputSlideDir, STANDALONE_FILE);
-    writeFileSync(dest, html);
-    console.log(
-      `✅ Standalone HTML exported: ${slideName} (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(1)} Mo)`,
-    );
-    return dest;
-  } finally {
-    rmSync(workDir, { recursive: true, force: true });
-  }
+      // Inline everything into one file.
+      const html = await buildStandaloneHtml(join(workDir, "dist"), {
+        log: (msg) => console.warn(msg),
+      });
+      mkdirSync(outputSlideDir, { recursive: true });
+      const dest = join(outputSlideDir, STANDALONE_FILE);
+      writeFileSync(dest, html);
+      console.log(
+        `✅ Standalone HTML exported: ${slideName} (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(1)} Mo)`,
+      );
+      return dest;
+    },
+  );
 }

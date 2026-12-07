@@ -20,6 +20,9 @@ services:
       # Dossier des decks importés depuis l'interface web (.zip) — volume séparé
       # du clone GitHub, jamais touché par le git pull
       - UPLOADS_DIR=/workspace/uploads
+      # Synchro présentateur (ex. iPad) ↔ affichage (ex. PC) entre appareils.
+      # Mettre à false pour revenir au build Slidev standard.
+      - SLIDES_SYNC=${SLIDES_SYNC:-true}
     dns:
       - 8.8.8.8
       - 1.1.1.1

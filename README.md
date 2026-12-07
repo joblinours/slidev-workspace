@@ -12,6 +12,7 @@ Interface web unifiée pour gérer et consulter toutes vos présentations [Slide
 - **Mode présentateur** — bouton dédié sur chaque carte pour ouvrir la vue présentateur Slidev
 - **Export PDF/PPTX** — génération automatique au démarrage, téléchargement depuis l'interface
 - **Synchronisation GitHub** — `git pull` toutes les 30 secondes, rebuild incrémental des slides modifiées
+- **Présenter sur deux appareils** — présentateur sur tablette, affichage sur PC, synchronisés en direct
 - **Export HTML interactif** — un seul fichier `.html` autonome et hors-ligne, avec navigation, clics et composants Vue
 - **Import de decks (.zip)** — import depuis l'interface web, validé selon le template Couche 8, stocké dans un volume séparé
 - **Reverse proxy ready** — `BASE_URL` configurable pour un déploiement derrière Nginx/Traefik
@@ -91,6 +92,37 @@ tags:
 
 ---
 
+## Présenter sur deux appareils (tablette + PC)
+
+Le menu **Présenter** d'une présentation propose :
+
+- **Sur cet appareil (2 onglets)** — comportement classique : affichage + présentateur dans le même navigateur ;
+- **Affichage ici, présentateur sur un autre appareil** — ouvre l'affichage sur le PC ; scannez le **QR code** (ou copiez
+  le lien) avec la tablette pour ouvrir le mode présentateur.
+
+La tablette pilote : changement de slide, clics `v-click`, chronomètre et dessins sont reproduits en direct sur le PC.
+Un appareil qui se connecte en cours de route arrive directement sur la slide courante.
+
+Fonctionnement : chaque deck est construit avec un petit client de synchronisation (dans une copie temporaire, le
+dossier du deck n'est jamais modifié), relié au serveur du conteneur par WebSocket (`/api/sync`). Désactivable avec
+`SLIDES_SYNC=false` (retour au build Slidev standard). L'export « HTML interactif » n'est pas concerné (pas de serveur).
+
+> ⚠️ Le reverse proxy devant le conteneur doit laisser passer les **WebSockets** :
+>
+> ```nginx
+> location /slides/ {
+>     proxy_pass http://localhost:8084/;
+>     proxy_http_version 1.1;
+>     proxy_set_header Upgrade $http_upgrade;
+>     proxy_set_header Connection "upgrade";
+>     proxy_read_timeout 3600s;
+> }
+> ```
+>
+> Pas d'authentification : toute personne qui a le lien du présentateur peut piloter la présentation.
+
+---
+
 ## Export « HTML interactif » (fichier autonome)
 
 Dans le menu **Export** d'une présentation, **« HTML interactif (hors-ligne) »** génère un **unique fichier `.html`**
@@ -137,14 +169,15 @@ le nom du deck (= son URL `…/<nom>/`) ne doit pas déjà exister, ni dans le r
 
 ## Variables d'environnement
 
-| Variable       | Requis | Défaut               | Description                          |
-| -------------- | ------ | -------------------- | ------------------------------------ |
-| `GITHUB_REPO`  | ✅     | —                    | Repo GitHub (`username/repo`)        |
-| `GITHUB_PAT`   | ✅     | —                    | Personal Access Token (scope `repo`) |
-| `GITHUB_PATH`  | ❌     | racine               | Sous-dossier dans le repo            |
-| `BASE_URL`     | ❌     | `/`                  | Chemin de base (ex: `/slides/`)      |
-| `SLIDES_TITLE` | ❌     | `Mes Présentations`  | Titre affiché dans la sidebar        |
-| `UPLOADS_DIR`  | ❌     | `/workspace/uploads` | Dossier des decks importés (.zip)    |
+| Variable       | Requis | Défaut               | Description                                       |
+| -------------- | ------ | -------------------- | ------------------------------------------------- |
+| `GITHUB_REPO`  | ✅     | —                    | Repo GitHub (`username/repo`)                     |
+| `GITHUB_PAT`   | ✅     | —                    | Personal Access Token (scope `repo`)              |
+| `GITHUB_PATH`  | ❌     | racine               | Sous-dossier dans le repo                         |
+| `BASE_URL`     | ❌     | `/`                  | Chemin de base (ex: `/slides/`)                   |
+| `SLIDES_TITLE` | ❌     | `Mes Présentations`  | Titre affiché dans la sidebar                     |
+| `SLIDES_SYNC`  | ❌     | `true`               | Synchro présentateur ↔ affichage entre appareils |
+| `UPLOADS_DIR`  | ❌     | `/workspace/uploads` | Dossier des decks importés (.zip)                 |
 
 ---
 

@@ -8,6 +8,17 @@ server {
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
 
+    # Synchro présentateur ↔ affichage entre appareils (WebSocket)
+    location ~ ^/api/sync {
+        proxy_pass http://127.0.0.1:3099;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
     # API proxy → serveur Node.js interne (port 3099)
     # Regex (~) pour avoir priorité sur la location ~ ^/([^/]+)/(.+)$
     location ~ ^/api/ {
