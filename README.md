@@ -101,7 +101,20 @@ Le menu **Présenter** d'une présentation propose :
   le lien) avec la tablette pour ouvrir le mode présentateur.
 
 La tablette pilote : changement de slide, clics `v-click`, chronomètre et dessins sont reproduits en direct sur le PC.
-Un appareil qui se connecte en cours de route arrive directement sur la slide courante.
+
+**Les interactions avec les composants des slides sont aussi reproduites** : un clic sur un bouton, un onglet, une
+tuile, un risque dans une matrice, une saisie dans un champ de recherche, une case cochée ou le défilement d'un tableau
+dans le présentateur se rejoue à l'identique sur l'affichage. Cela marche pour **tous les decks, sans les modifier** :
+le présentateur et l'affichage affichent les mêmes composants, et le client de synchronisation rejoue chaque
+interaction sur le même élément de la même slide.
+
+Un appareil qui se connecte en cours de route arrive directement sur la slide courante, **avec l'état des composants**.
+
+Limites : le survol, le glisser-déposer et les composants qui dépendent du hasard ou de l'heure ne sont pas
+synchronisés. Deux attributs optionnels pour les auteurs de decks :
+
+- `data-sync-id="identifiant"` sur un élément cliquable : identifiant stable (utile pour une liste dont l'ordre change) ;
+- `data-sync="off"` : exclure un élément (et son contenu) de la synchronisation.
 
 Fonctionnement : chaque deck est construit avec un petit client de synchronisation (dans une copie temporaire, le
 dossier du deck n'est jamais modifié), relié au serveur du conteneur par WebSocket (`/api/sync`). Désactivable avec
