@@ -29,7 +29,7 @@ RUN pnpm --filter slidev-workspace run build
 RUN rm -f /etc/nginx/sites-enabled/default
 
 # Make scripts executable
-RUN chmod +x /app/docker/entrypoint.sh /app/docker/cron-pull.sh
+RUN chmod +x /app/docker/entrypoint.sh /app/docker/cron-pull.sh /app/docker/lib.sh
 
 EXPOSE 8084
 

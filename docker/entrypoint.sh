@@ -4,6 +4,7 @@ set -e
 WORKSPACE=/workspace
 CLI="node /app/packages/slidev-workspace/dist/cli.js"
 export PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+source /app/docker/lib.sh
 
 # ── 1. Clone the GitHub repo ────────────────────────────────────────────────
 if [ -z "${GITHUB_REPO}" ]; then
@@ -20,8 +21,8 @@ fi
 SLIDES_CLONE_DIR="${WORKSPACE}/slides"
 
 if [ -d "${SLIDES_CLONE_DIR}/.git" ]; then
-  echo "=== Slides repo already cloned, pulling latest ==="
-  git -C "${SLIDES_CLONE_DIR}" pull --quiet
+  echo "=== Slides repo already cloned, syncing with origin ==="
+  sync_repo "${SLIDES_CLONE_DIR}"
 else
   echo "=== Clonage de ${GITHUB_REPO} ==="
   git clone "${SLIDES_REPO_URL}" "${SLIDES_CLONE_DIR}"
@@ -76,15 +77,7 @@ echo "=== Config générée ==="
 # On N'utilise PAS de workspace pnpm pour éviter les conflits de version
 echo "=== Installation des dépendances ==="
 find "${SLIDES_EFFECTIVE_DIR}" "${UPLOADS_DIR}" -name "slides.md" -not -path "*/node_modules/*" -not -path "*/.import-tmp/*" | while read -r slides_md; do
-  dir=$(dirname "${slides_md}")
-  if [ -f "${dir}/package.json" ]; then
-    echo "  pnpm install in ${dir}"
-    CI=true pnpm install --dir "${dir}" --no-frozen-lockfile 2>&1 | tail -3
-    echo "  installing playwright-chromium in ${dir}"
-    # Pinned to match the Playwright version in the base Docker image (mcr.microsoft.com/playwright:v1.50.0-noble)
-    # so that PLAYWRIGHT_BROWSERS_PATH=/ms-playwright resolves without downloading a new browser
-    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 pnpm add --dir "${dir}" playwright-chromium@1.50.0 2>&1 | tail -2 || true
-  fi
+  install_deck_deps "$(dirname "${slides_md}")"
 done
 
 # ── 4. Build des présentations ───────────────────────────────────────────────
